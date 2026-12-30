@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tithe & Tide</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">The Undertow awaits</p>
+          <h1>Tithe &amp; Tide</h1>
+        </div>
+        <div class="day-card">
+          <span id="moonLabel">Waxing Moon</span>
+          <strong id="dayLabel">Day 1</strong>
+        </div>
+      </header>
+
+      <section class="status-strip">
+        <div><span>Tithe</span><strong id="titheValue">60</strong></div>
+        <div><span>Appetite</span><strong id="appetiteValue">5</strong></div>
+        <div><span>Followers</span><strong id="followerValue">8</strong></div>
+        <div><span>Failures</span><strong id="failureValue">0 / 2</strong></div>
+      </section>
+
+      <div class="layout">
+        <aside class="panel island-panel">
+          <div class="panel-heading">
+            <h2>The Island</h2>
+            <span id="phaseLabel">Sail</span>
+          </div>
+          <div id="islandGrid" class="island-grid" aria-label="Island grid"></div>
+          <div class="legend">
+            <span><i class="dot dry"></i> Dry</span>
+            <span><i class="dot flooded"></i> Tide</span>
+            <span><i class="dot building"></i> Building</span>
+          </div>
+        </aside>
+
+        <section class="panel action-panel">
+          <div class="panel-heading">
+            <h2 id="actionTitle">Sail</h2>
+            <button id="idolButton" class="ghost-button">Idol: Honest Scale</button>
+          </div>
+          <div id="actionBody"></div>
+        </section>
+
+        <aside class="panel hand-panel">
+          <div class="panel-heading">
+            <h2>Hold &amp; Followers</h2>
+            <span id="holdCount">0 / 7</span>
+          </div>
+          <div id="hand" class="card-grid"></div>
+          <div class="score-preview">
+            <div><span>Devotion</span><strong id="devotionPreview">0</strong></div>
+            <span class="multiply">×</span>
+            <div><span>Dread</span><strong id="dreadPreview">0</strong></div>
+            <span class="equals">=</span>
+            <div><span>Score</span><strong id="scorePreview">0</strong></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <dialog id="idolDialog">
+      <form method="dialog">
+        <p class="eyebrow">Choose a blessing</p>
+        <h2>Starting Idol</h2>
+        <div id="idolChoices" class="idol-choices"></div>
+      </form>
+    </dialog>
+
+    <script src="app.js"></script>
+  </body>
+</html>
