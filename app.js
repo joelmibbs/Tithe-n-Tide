@@ -20,7 +20,12 @@ function tuneFor(game) {
 
 function startRun(idol) {
   const seed = chosenMode === "daily" ? `daily-${todayKey()}` : undefined;
-  game = newGame({ idol, mode: chosenMode, seed });
+  const character = CHARACTERS.find((item) => item.id === records.progress.selectedCharacter) ?? CHARACTERS[0];
+  game = newGame({
+    idol, character, mode: chosenMode, seed,
+    perks: records.progress.perkRanks,
+    residents: records.progress.residents,
+  });
   bestBefore = bestFor(recordKey(game));
   incomingRelic = null;
   render();
@@ -40,6 +45,7 @@ function render() {
   const best = bestFor(recordKey(game));
   $("modeLabel").textContent = game.mode === "daily" ? `Daily Tide · ${game.seed.slice(6)}` : "The Undertow awaits";
   $("dayLabel").textContent = `Day ${game.day + 1}`;
+  $("characterLabel").textContent = game.character.name;
   $("moonLabel").textContent = MOONS[game.day % MONTH_LENGTH];
   $("titheValue").textContent = format(titheOf(game));
   $("appetiteValue").textContent = appetiteOf(game);
@@ -48,6 +54,7 @@ function render() {
   $("totalValue").textContent = format(game.total);
   $("bestValue").textContent = best ? `Day ${best.day}` : "–";
   $("bestValue").title = best ? `${format(best.total)} points` : "";
+  $("levelValue").textContent = records.progress.level;
   $("phaseLabel").textContent = titleCase(game.phase);
   $("actionTitle").textContent = game.phase === "ended" ? "Run Ended" : titleCase(game.phase);
   $("holdCount").textContent = `${game.hold.length} / ${HOLD_LIMIT}`;
@@ -217,6 +224,7 @@ function renderRitual(result) {
   onClick("playRitualButton", () => {
     playRitual(game);
     recordRitual(game);
+    if (game.phase === "ended") game.reward = recordVoyage(game);
     SOUNDS[game.result.paid ? "paid" : "unpaid"]();
     render();
   });
@@ -313,12 +321,14 @@ function renderEnded() {
   const isBest = beats({ day: game.day + 1, total: game.total }, bestBefore);
   $("actionBody").innerHTML = `
     ${tallyMarkup()}
+    <div class="ending-card"><span>Voyage ending · ${game.ending.cause}</span><h3>${game.ending.title}</h3><p>${game.ending.text}</p></div>
     <p class="result-copy" aria-live="polite">${game.log}</p>
     <div class="stat-row">
       ${stat("Reached", `Day ${game.day + 1}`)}
       ${stat("Total score", format(game.total))}
       ${stat("Best", isBest ? "New best!" : `Day ${bestBefore.day}`)}
     </div>
+    <p class="result-copy">The harbor gained ${game.reward?.earned ?? 0} XP${game.reward?.level > game.reward?.oldLevel ? ` and reached level ${game.reward.level}` : ""}.</p>
     <textarea id="shareText" class="share-text" rows="3" readonly aria-label="Result to share">${shareText(game)}</textarea>
     <div class="button-row">
       <button id="restartButton" class="primary-button">Start Another Run</button>
@@ -352,12 +362,76 @@ function setMode(mode) {
 
 function openStart() {
   setMode(chosenMode);
+  renderCharacterChoices();
   $("idolDialog").showModal();
   playMusic(tuneFor(game));
 }
 
+function renderCharacterChoices() {
+  $("characterChoices").innerHTML = CHARACTERS.map((character) => {
+    const unlocked = records.progress.unlockedCharacters.includes(character.id);
+    const selected = records.progress.selectedCharacter === character.id;
+    return `<button type="button" class="idol-choice${selected ? " selected-choice" : ""}" data-character="${character.id}" ${unlocked ? "" : "disabled"}>
+      <strong>${character.name}${unlocked ? "" : ` · Harbor level ${character.unlockLevel}`}</strong><span>${character.quirk}</span></button>`;
+  }).join("");
+  $("characterChoices").querySelectorAll("[data-character]").forEach((button) => {
+    button.addEventListener("click", () => {
+      records.progress.selectedCharacter = button.dataset.character;
+      saveRecords();
+      renderCharacterChoices();
+    });
+  });
+}
+
+function renderProgression() {
+  const profile = records.progress;
+  const nextLevelXp = 50 * profile.level * (profile.level + 1);
+  const levelStartXp = 50 * (profile.level - 1) * profile.level;
+  const levelProgress = Math.max(0, Math.min(100, ((profile.xp - levelStartXp) / (nextLevelXp - levelStartXp)) * 100));
+  const tracks = PERK_TRACKS.map((track) => {
+    const rank = profile.perkRanks[track.id] ?? 0;
+    const next = track.perks[rank];
+    return `<article class="perk-track">
+      <div><strong>${track.name} <span>Rank ${rank}/20</span></strong><p>${track.description}</p></div>
+      <button type="button" class="ghost-button perk-buy" data-perk="${track.id}" ${!next || profile.perkPoints < 1 ? "disabled" : ""}>${next ? `Improve · ${next.name}` : "Mastered"}</button>
+    </article>`;
+  }).join("");
+  const residents = RESIDENTS.map((resident) => {
+    const joined = profile.residents.includes(resident.id);
+    return `<article class="resident-card${joined ? "" : " locked-resident"}">
+      <strong>${resident.name}${joined ? "" : ` · Level ${resident.level}`}</strong>
+      <span>${joined ? `${resident.ship} · ${resident.attraction}` : "A new resident will bring a ship and a town attraction."}</span>
+      <small>${joined ? resident.effect : "Not yet discovered"}</small>
+    </article>`;
+  }).join("");
+  const chronicle = profile.endings.length
+    ? profile.endings.slice().reverse().map((ending) => `<article class="ending-entry"><strong>${ending.title}</strong><span>${ending.cause}</span><p>${ending.text}</p></article>`).join("")
+    : '<p class="mode-note">No endings recorded yet. Each voyage leaves its own mark on the chronicle.</p>';
+  $("progressContent").innerHTML = `
+    <section class="progress-summary">
+      <div><strong>Level ${profile.level}</strong><span>${format(profile.xp)} lifetime XP · ${profile.perkPoints} perk points</span></div>
+      <div class="level-track"><div style="width:${levelProgress}%"></div></div>
+      <span>${format(profile.xp)} / ${format(nextLevelXp)} XP to level ${profile.level + 1}</span>
+      <p>Every level grants a point. Ten tracks contain 200 individually ranked upgrades.</p>
+    </section>
+    <h3>Residents, ships &amp; attractions</h3>
+    <div class="resident-list">${residents}</div>
+    <h3>Voyage chronicle · ${profile.endings.length} unique ending${profile.endings.length === 1 ? "" : "s"}</h3>
+    <div class="ending-list">${chronicle}</div>
+    <h3>Perk constellation</h3>
+    <div class="perk-list">${tracks}</div>`;
+  $("progressContent").querySelectorAll("[data-perk]").forEach((button) => {
+    button.addEventListener("click", () => {
+      buyPerk(button.dataset.perk);
+      renderProgression();
+      $("levelValue").textContent = profile.level;
+    });
+  });
+}
+
 function setupStart() {
   $("idolChoices").innerHTML = IDOLS.map((idol, i) => relicButton({ ...idol, id: i }, "idol")).join("");
+  renderCharacterChoices();
   IDOLS.forEach((idol, i) => onClick(`idol-${i}`, () => {
     $("idolDialog").close();
     startRun(idol);
@@ -366,6 +440,10 @@ function setupStart() {
   onClick("freeMode", () => setMode("free"));
   onClick("dailyMode", () => setMode("daily"));
   onClick("idolButton", openStart);
+  onClick("progressButton", () => {
+    renderProgression();
+    $("progressDialog").showModal();
+  });
   $("idolDialog").addEventListener("close", () => playMusic(tuneFor(game)));
   onClick("soundButton", () => { toggleSound(); render(); });
   onClick("musicButton", () => { toggleMusic(); render(); });

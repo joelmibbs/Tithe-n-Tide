@@ -26,13 +26,19 @@ function shuffle(items, random) {
 
 // --- Starting a run and a day ------------------------------------------------
 
-function newGame({ idol = IDOLS[0], mode = "free", seed = String(Math.random()) } = {}) {
+function newGame({
+  idol = IDOLS[0], character = CHARACTERS[0], mode = "free", seed = String(Math.random()),
+  perks = {}, residents = [],
+} = {}) {
   const game = {
     idol,
+    character,
+    perks: { ...perks },
+    residents: [...residents],
     mode,
     seed,
     day: 0,
-    followers: { Fisher: 3, Mason: 1, Cook: 1 },
+    followers: { Fisher: 3 + Math.floor((perks.resolve ?? 0) / 5), Mason: 1, Cook: 1 },
     followersLost: 0,
     relics: [],
     ledgerDebt: 0,
@@ -61,7 +67,9 @@ function startDay(game) {
   game.omenDrawn = false;
   game.cookUsed = false;
   game.masonRerollUsed = false;
-  game.buildsLeft = 1 + (hasRelic(game, "thumb") ? 1 : 0);
+  game.buildsLeft = 1 + (hasRelic(game, "thumb") ? 1 : 0)
+    + (game.character.id === "shipwright" ? 1 : 0)
+    + Math.floor((game.perks.building ?? 0) / 3);
   game.pending = null;
   game.selected = new Set();
   game.relicOffer = [];
@@ -73,7 +81,11 @@ function makeDeck(game) {
   const cards = [];
   for (let depth = 1; depth <= 5; depth++) {
     for (let copy = 0; copy < 4; copy++) {
-      cards.push({ id: `catch-${game.nextCardId++}`, type: "catch", depth, dread: depth, omen: depth >= 4 });
+      cards.push({
+        id: `catch-${game.nextCardId++}`, type: "catch", depth,
+        dread: depth + Math.floor((game.perks.dread ?? 0) / 3),
+        omen: depth >= 4,
+      });
     }
   }
   return shuffle(cards, game.random.deck);
@@ -118,7 +130,7 @@ function appetiteOf(game) {
   const base = game.day < FIRST_MONTH.length
     ? FIRST_MONTH[game.day].appetite
     : FIRST_MONTH.at(-1).appetite + Math.ceil((game.day - FIRST_MONTH.length + 1) / 2);
-  return Math.max(1, base - game.ledgerDebt);
+  return Math.max(1, base - game.ledgerDebt - Math.floor((game.perks.appetite ?? 0) / 4));
 }
 
 function drawLimit(game) {
@@ -126,7 +138,10 @@ function drawLimit(game) {
     + (game.followers.Fisher > 0 ? 1 : 0)
     + game.bonusDraws
     + (hasRelic(game, "line") ? 2 : 0)
-    + (twistOf(game).id === "swell" ? 2 : 0);
+    + (twistOf(game).id === "swell" ? 2 : 0)
+    + (game.character.id === "ferryman" ? 1 : 0)
+    + Math.floor((game.perks.sailing ?? 0) / 3)
+    + (game.residents.includes("netmaker") ? 1 : 0);
 }
 
 const playLimit = (game) => (twistOf(game).id === "fast" ? 4 : 5);
@@ -136,7 +151,11 @@ const canReroll = (game) => Boolean(game.pending) && game.followers.Mason > 0 &&
 
 function allCards(game) {
   const followers = TRADES.flatMap((trade) =>
-    Array.from({ length: game.followers[trade] }, (_, i) => ({ id: `follower-${trade}-${i}`, type: "follower", trade, devotion: 4 })));
+    Array.from({ length: game.followers[trade] }, (_, i) => ({
+      id: `follower-${trade}-${i}`, type: "follower", trade,
+      devotion: 4 + Math.floor((game.perks.devotion ?? 0) / 2)
+        + (game.character.id === "bellkeeper" || game.residents.includes("cook") ? 1 : 0),
+    })));
   return [...followers, ...game.hold];
 }
 
@@ -227,6 +246,7 @@ function calculateResult(game, cards) {
   if (has("Chapel") && working.filter((building) => building.name === "Hut").length >= 2) add("Chapel", 8, 0);
   if (has("Smokehouse") && has("Dock")) add("Smokehouse", 0, 5);
   add("Neighbours", NEIGHBOUR_DEVOTION * neighbourPairs(game), 0);
+  add("Old Craft", Math.floor((game.perks.craft ?? 0) / 2) * working.length, 0);
 
   if (hasRelic(game, "bell")) add("Drowned Bell", 2 * emptyWaterCount(game), 0);
   if (hasRelic(game, "chair")) add("Empty Chair", 3 * game.followersLost, 0);
@@ -245,8 +265,41 @@ function calculateResult(game, cards) {
 function tideRise(game, dread) {
   const rise = Math.max(0, dread - appetiteOf(game))
     + (twistOf(game).id === "restless" ? 2 : 0)
-    - (hasRelic(game, "stone") ? 2 : 0);
+    - (hasRelic(game, "stone") ? 2 : 0)
+    - (game.character.id === "cartographer" || game.residents.includes("diver") ? 1 : 0)
+    - Math.floor((game.perks.tide ?? 0) / 3);
   return Math.min(Math.max(0, rise), tideForecast(game).length);
+}
+
+function makeEnding(game, cause) {
+  const drowned = game.grid.filter((cell) => cell.flooded).length;
+  const causeText = cause === "reckoning" ? "the New Moon Reckoning" : "two unpaid tithes";
+  const waterBand = drowned > 12 ? 2 : drowned > 5 ? 1 : 0;
+  const fate = waterBand === 2 ? "The old idol vanished beneath the deep." : waterBand === 1
+    ? "The harbor bells still rang from the flooded roofs." : "The island's highest path stayed above the waves.";
+  const legacy = followerCount(game) > 4
+    ? "The surviving congregation carried the island's customs elsewhere."
+    : followerCount(game) > 0 ? "A handful of survivors kept the old rites alive." : "No living voice remained to remember the rites.";
+  const characterFates = {
+    ferryman: "The Ferryman took one final passenger beyond the horizon.",
+    bellkeeper: "The Bellkeeper rang a last, unanswered note across the water.",
+    cartographer: "The Cartographer marked this place as a new and shifting sea.",
+    shipwright: "The Shipwright's unfinished vessel became the island's final monument.",
+  };
+  const names = {
+    ferryman: ["The Last Crossing", "The Lantern Wake", "The Passage Below"],
+    bellkeeper: ["The Unanswered Chime", "The Drowned Bell", "The Last Resonance"],
+    cartographer: ["The Vanishing Shore", "The Map of Rain", "The Uncharted Deep"],
+    shipwright: ["The Harbor's Last Vessel", "The Floodmark Fleet", "The Ship Beneath"],
+  };
+  const title = `${game.character.name} · ${names[game.character.id][waterBand]} · ${cause === "reckoning" ? "Reckoning" : "Undertow"}`;
+  const text = `${characterFates[game.character.id]} ${fate} ${legacy} The voyage ended with ${game.total.toLocaleString("en-US")} points after ${game.day + 1} days.`;
+  return {
+    id: `${game.character.id}-${cause}-${waterBand}-${game.day + 1}-${game.total}-${followerCount(game)}`,
+    title,
+    text,
+    cause: causeText,
+  };
 }
 
 // --- Sail --------------------------------------------------------------------
@@ -410,6 +463,7 @@ function playRitual(game) {
       game.phase = "ended";
       notes.push(reckoning ? "The Reckoning went unpaid. The sea takes the island." : "Two tithes in a row went unpaid. The sea takes the island.");
       game.log = notes.join(" ");
+      game.ending = makeEnding(game, reckoning ? "reckoning" : "undertow");
       return;
     }
     notes.push("The tithe went unpaid.");
@@ -423,7 +477,7 @@ function playRitual(game) {
 
   if (result.paid) {
     const unowned = shuffle(RELICS, game.random.relics).filter((relic) => !hasRelic(game, relic.id));
-    game.relicOffer = unowned.slice(0, 3);
+    game.relicOffer = unowned.slice(0, Math.min(5, 3 + Math.floor((game.perks.fortune ?? 0) / 2)));
   }
   game.phase = "aftermath";
   game.log = notes.join(" ");
