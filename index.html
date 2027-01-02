@@ -11,8 +11,12 @@
     <main class="game-shell">
       <header class="topbar">
         <div>
-          <p class="eyebrow">The Undertow awaits</p>
+          <p class="eyebrow" id="modeLabel">The Undertow awaits</p>
           <h1>Tithe &amp; Tide</h1>
+        </div>
+        <div class="audio-buttons">
+          <button id="musicButton" class="ghost-button" type="button">Music: on</button>
+          <button id="soundButton" class="ghost-button" type="button">Sound: on</button>
         </div>
         <div class="day-card">
           <span id="moonLabel">Waxing Moon</span>
@@ -25,6 +29,13 @@
         <div><span>Appetite</span><strong id="appetiteValue">5</strong></div>
         <div><span>Followers</span><strong id="followerValue">8</strong></div>
         <div><span>Failures</span><strong id="failureValue">0 / 2</strong></div>
+        <div><span>Total score</span><strong id="totalValue">0</strong></div>
+        <div><span>Best</span><strong id="bestValue">–</strong></div>
+      </section>
+
+      <section class="omen-strip">
+        <div id="twist" class="twist"></div>
+        <div id="powers" class="powers" aria-label="Idol and relics"></div>
       </section>
 
       <div class="layout">
@@ -34,11 +45,14 @@
             <span id="phaseLabel">Sail</span>
           </div>
           <div id="islandGrid" class="island-grid" aria-label="Island grid"></div>
+          <div id="placement" class="placement"></div>
           <div class="legend">
             <span><i class="dot dry"></i> Dry</span>
             <span><i class="dot flooded"></i> Tide</span>
             <span><i class="dot building"></i> Building</span>
+            <span><i class="dot forecast">1</i> Floods next</span>
           </div>
+          <p id="buildingNotes" class="building-notes"></p>
         </aside>
 
         <section class="panel action-panel">
@@ -68,12 +82,34 @@
 
     <dialog id="idolDialog">
       <form method="dialog">
-        <p class="eyebrow">Choose a blessing</p>
+        <p class="eyebrow">Begin a run</p>
         <h2>Starting Idol</h2>
+        <div class="mode-row">
+          <button id="freeMode" class="ghost-button" type="button">Free Voyage</button>
+          <button id="dailyMode" class="ghost-button" type="button">Daily Tide</button>
+        </div>
+        <p id="modeNote" class="mode-note"></p>
         <div id="idolChoices" class="idol-choices"></div>
+        <details class="how-to">
+          <summary>How to play</summary>
+          <ol>
+            <li><b>Sail</b> for catches. They give Dread.</li>
+            <li><b>Build</b> once a day. Touching buildings of different kinds help each other.</li>
+            <li><b>Ritual:</b> play up to 5 cards. Followers' Devotion × catches' Dread must reach the Tithe.</li>
+            <li>Dread above Appetite <b>floods</b> that many squares, in the order shown on the island.</li>
+            <li>Miss two tithes in a row, or any New Moon tithe, and the run ends.</li>
+          </ol>
+          <p><b>Named hands:</b> Congregation (3+ followers, all one trade), Full Net (3+ catches, all one depth), Procession (3+ catches in a depth run), Last Supper (4 followers and a depth 5 catch: score ×2, but one follower is lost).</p>
+        </details>
       </form>
     </dialog>
 
+    <script src="data.js"></script>
+    <script src="game.js"></script>
+    <script src="records.js"></script>
+    <script src="tunes.js"></script>
+    <script src="music.js"></script>
+    <script src="sound.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
