@@ -15,10 +15,12 @@
           <h1>Tithe &amp; Tide</h1>
         </div>
         <div class="audio-buttons">
+          <button id="progressButton" class="ghost-button" type="button">Harbor</button>
           <button id="musicButton" class="ghost-button" type="button">Music: on</button>
           <button id="soundButton" class="ghost-button" type="button">Sound: on</button>
         </div>
         <div class="day-card">
+          <span id="characterLabel">The Ferryman</span>
           <span id="moonLabel">Waxing Moon</span>
           <strong id="dayLabel">Day 1</strong>
         </div>
@@ -31,6 +33,7 @@
         <div><span>Failures</span><strong id="failureValue">0 / 2</strong></div>
         <div><span>Total score</span><strong id="totalValue">0</strong></div>
         <div><span>Best</span><strong id="bestValue">–</strong></div>
+        <div><span>Harbor level</span><strong id="levelValue">1</strong></div>
       </section>
 
       <section class="omen-strip">
@@ -89,6 +92,9 @@
           <button id="dailyMode" class="ghost-button" type="button">Daily Tide</button>
         </div>
         <p id="modeNote" class="mode-note"></p>
+        <h3>Choose a voyager</h3>
+        <div id="characterChoices" class="idol-choices"></div>
+        <h3>Choose a starting idol</h3>
         <div id="idolChoices" class="idol-choices"></div>
         <details class="how-to">
           <summary>How to play</summary>
@@ -101,6 +107,16 @@
           </ol>
           <p><b>Named hands:</b> Congregation (3+ followers, all one trade), Full Net (3+ catches, all one depth), Procession (3+ catches in a depth run), Last Supper (4 followers and a depth 5 catch: score ×2, but one follower is lost).</p>
         </details>
+      </form>
+    </dialog>
+
+    <dialog id="progressDialog" class="progress-dialog">
+      <form method="dialog">
+        <div class="progress-heading">
+          <div><p class="eyebrow">Your lasting legacy</p><h2>The Harbor</h2></div>
+          <button class="ghost-button" value="close">Close</button>
+        </div>
+        <div id="progressContent"></div>
       </form>
     </dialog>
 
