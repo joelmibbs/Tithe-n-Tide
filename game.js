@@ -233,6 +233,9 @@ function calculateResult(game, cards) {
 
   if (names.includes("Last Supper")) multiply("Last Supper", 2);
   if (game.idol.name === "Honest Scale" && dread === appetiteOf(game)) multiply("Honest Scale", 3);
+  if (game.idol.name === "Widow's Net" && game.followersLost) {
+    multiply("Widow's Net", 1 + Math.round(WIDOW_SCORE_PER_LOSS * 100 * game.followersLost) / 100);
+  }
   if (hasRelic(game, "ledger")) multiply("Hungry Ledger", 2);
   if (hasRelic(game, "choir") && names.length) multiply("Choir of Bones", 1.5);
 

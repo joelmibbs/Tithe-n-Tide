@@ -11,6 +11,13 @@ let chosenMode = "free";
 let incomingRelic = null; // the relic waiting for a place on a full altar
 let talliedResult = null; // the last result whose score has been counted up
 
+// The Undertow has its own music, whichever mode the run began in.
+function tuneFor(game) {
+  if ($("idolDialog").open) return TITLE_TUNE;
+  if (game.phase === "ended") return ENDED_TUNE;
+  return TUNES[game.day >= MONTH_LENGTH ? "undertow" : game.mode][game.phase];
+}
+
 function startRun(idol) {
   const seed = chosenMode === "daily" ? `daily-${todayKey()}` : undefined;
   game = newGame({ idol, mode: chosenMode, seed });
@@ -48,6 +55,8 @@ function render() {
   $("idolButton").disabled = idolLocked();
   $("idolButton").title = idolLocked() ? "The idol is fixed once the run begins." : "Choose a starting idol";
   $("soundButton").textContent = `Sound: ${records.muted ? "off" : "on"}`;
+  $("musicButton").textContent = `Music: ${records.musicOff ? "off" : "on"}`;
+  playMusic(tuneFor(game));
   $("twist").className = `twist ${twist.id}`;
   $("twist").innerHTML = `<strong>${twist.name}</strong><span>${twist.description}</span>`;
   $("powers").innerHTML = [game.idol, ...game.relics]
@@ -344,22 +353,25 @@ function setMode(mode) {
 function openStart() {
   setMode(chosenMode);
   $("idolDialog").showModal();
+  playMusic(tuneFor(game));
 }
 
 function setupStart() {
   $("idolChoices").innerHTML = IDOLS.map((idol, i) => relicButton({ ...idol, id: i }, "idol")).join("");
   IDOLS.forEach((idol, i) => onClick(`idol-${i}`, () => {
     $("idolDialog").close();
-    startSound();
     startRun(idol);
   }));
   $("idolDialog").addEventListener("submit", (event) => event.preventDefault());
   onClick("freeMode", () => setMode("free"));
   onClick("dailyMode", () => setMode("daily"));
   onClick("idolButton", openStart);
+  $("idolDialog").addEventListener("close", () => playMusic(tuneFor(game)));
   onClick("soundButton", () => { toggleSound(); render(); });
+  onClick("musicButton", () => { toggleMusic(); render(); });
 }
 
+listenForSound();
 setupStart();
 startRun(IDOLS[0]);
 openStart();

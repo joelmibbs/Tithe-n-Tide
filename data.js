@@ -19,9 +19,12 @@ const FIRST_MONTH = [
 // After the first month the tithe compounds and Appetite creeps up.
 const UNDERTOW_GROWTH = 1.4;
 
+// Widow's Net grows with every loss, so it keeps pace with the compounding tithe.
+const WIDOW_SCORE_PER_LOSS = 0.3;
+
 const IDOLS = [
   { name: "Honest Scale", description: "Match Appetite exactly to triple your score." },
-  { name: "Widow's Net", description: "After losing a follower, draw up to 3 extra catches next day." },
+  { name: "Widow's Net", description: `Each follower lost adds +${WIDOW_SCORE_PER_LOSS * 100}% score for the rest of the run, and up to 3 extra catches next day.` },
   { name: "Barnacled Crown", description: "Flooded buildings keep working." },
 ];
 

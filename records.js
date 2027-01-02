@@ -1,4 +1,4 @@
-// Best runs and the sound setting, kept in this browser only.
+// Best runs and the sound and music settings, kept in this browser only.
 
 const STORAGE_KEY = "tithe-and-tide";
 

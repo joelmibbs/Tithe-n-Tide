@@ -48,15 +48,16 @@ body::before {
 }
 body[data-mood="uneasy"]::before { opacity: 0.86; }
 body[data-mood="drowned"]::before { opacity: 1; }
-.topbar h1, .topbar .eyebrow, .day-card, #soundButton { transition: color 1.4s ease, border-color 1.4s ease; }
-body:is([data-mood="uneasy"], [data-mood="drowned"]) :is(.topbar h1, .topbar .eyebrow, .day-card, #soundButton) { color: var(--cream); border-color: var(--cream); }
+.topbar h1, .topbar .eyebrow, .day-card, .audio-buttons button { transition: color 1.4s ease, border-color 1.4s ease; }
+body:is([data-mood="uneasy"], [data-mood="drowned"]) :is(.topbar h1, .topbar .eyebrow, .day-card, .audio-buttons button) { color: var(--cream); border-color: var(--cream); }
 body:is([data-mood="uneasy"], [data-mood="drowned"]) :is(.panel, .status-strip, .omen-strip) { background: var(--paper); }
 
 .topbar { gap: 16px; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
 .topbar h1 { margin: 2px 0 0; font-size: clamp(2rem, 5vw, 3.6rem); letter-spacing: -0.04em; }
 .eyebrow { margin: 0; color: var(--orange-dark); font: 800 0.7rem/1.2 Georgia, serif; letter-spacing: 0.18em; text-transform: uppercase; }
 
-#soundButton { margin-left: auto; padding: 7px 10px; font-size: 0.78rem; }
+.audio-buttons { display: flex; gap: 6px; margin-left: auto; }
+.audio-buttons button { padding: 7px 10px; font-size: 0.78rem; white-space: nowrap; }
 .day-card { min-width: 110px; text-align: right; color: var(--sea); }
 .day-card span { display: block; font-size: 0.78rem; }
 .day-card strong { display: block; margin-top: 3px; font-size: 1.25rem; }
@@ -262,6 +263,7 @@ dialog h2 { margin: 5px 0 0; }
   .status-strip div { padding: 8px; }
   .powers { grid-template-columns: 1fr 1fr; }
   .topbar { gap: 10px; }
+  .audio-buttons { flex-direction: column; }
   .topbar h1 { font-size: 1.75rem; }
   .day-card { min-width: 0; }
 }
