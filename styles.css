@@ -120,6 +120,7 @@ button { font: 700 0.92rem Georgia, serif; cursor: pointer; }
 .primary-button, .ghost-button { border: 1px solid var(--orange-dark); border-radius: 2px; padding: 10px 14px; }
 .primary-button { color: white; background: var(--orange-dark); }
 .ghost-button { color: var(--orange-dark); background: transparent; }
+.primary-button:disabled, .ghost-button:disabled { opacity: 0.4; cursor: not-allowed; }
 .button-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
 .stat-row div { padding: 10px; border: 1px solid var(--line); text-align: center; }

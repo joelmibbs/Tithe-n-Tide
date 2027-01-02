@@ -5,6 +5,8 @@ const DAYS = [
   { tithe: 220, appetite: 8 },
 ];
 
+const MOONS = ["Waxing Moon", "Half Moon", "Gibbous Moon", "New Moon"];
+
 const IDOLS = [
   { name: "Honest Scale", description: "Match Appetite exactly to triple your score." },
   { name: "Widow's Net", description: "After losing a follower, draw up to 3 extra catches next day." },
@@ -22,6 +24,7 @@ const state = {
   sailDrawCount: 0,
   failures: 0,
   bonusDraws: 0,
+  cookUsed: false,
   masonRerollUsed: false,
   idol: IDOLS[0],
   grid: Array.from({ length: 25 }, () => ({ flooded: false, building: null })),
@@ -68,6 +71,10 @@ function allCards() {
   return [...followerCards(), ...state.hold];
 }
 
+function idolLocked() {
+  return state.day > 0 || state.phase !== "sail" || state.sailDrawCount > 0 || state.hold.length > 0;
+}
+
 function activeBuilding(name) {
   return state.grid.some((cell) => cell.building?.name === name && (state.idol.name === "Barnacled Crown" || !cell.flooded));
 }
@@ -75,13 +82,15 @@ function activeBuilding(name) {
 function render() {
   const day = DAYS[state.day];
   $("dayLabel").textContent = `Day ${state.day + 1}`;
-  $("moonLabel").textContent = state.day === 3 ? "New Moon" : ["Waxing Moon", "Gibbous Moon", "Half Moon"][state.day];
+  $("moonLabel").textContent = MOONS[state.day] ?? "New Moon";
   $("titheValue").textContent = day.tithe;
   $("appetiteValue").textContent = day.appetite;
   $("followerValue").textContent = followerCount();
   $("failureValue").textContent = `${state.failures} / 2`;
-  $("phaseLabel").textContent = state.phase;
+  $("phaseLabel").textContent = state.phase[0].toUpperCase() + state.phase.slice(1);
   $("idolButton").textContent = `Idol: ${state.idol.name}`;
+  $("idolButton").disabled = idolLocked();
+  $("idolButton").title = idolLocked() ? "The idol is fixed once the run begins." : "Choose a starting idol";
   $("holdCount").textContent = `${state.hold.length} / 7`;
   $("actionTitle").textContent = state.phase === "ended" ? "Run Ended" : state.phase[0].toUpperCase() + state.phase.slice(1);
   renderGrid();
@@ -189,7 +198,9 @@ function updatePreview() {
 function renderAction() {
   const body = $("actionBody");
   if (state.phase === "sail") {
-    const limit = 4 + (state.followers.Fisher > 0 ? 1 : 0) + state.bonusDraws;
+    const limit = drawLimit();
+    const canDraw = state.sailDrawCount < limit && state.hold.length < 7;
+    const canCook = state.followers.Cook > 0 && state.hold.length > 0 && !state.cookUsed;
     body.innerHTML = `
       <p class="action-copy">Draw catch cards, risk a second Omen, and decide when to turn for shore.</p>
       <div class="stat-row">
@@ -198,14 +209,14 @@ function renderAction() {
         <div><span>Hold</span><strong>${state.hold.length} / 7</strong></div>
       </div>
       <div class="button-row">
-        <button id="drawButton" class="primary-button">Draw Catch</button>
-        <button id="cookButton" class="ghost-button" ${state.followers.Cook < 1 ? "disabled" : ""}>Cook Swap</button>
+        <button id="drawButton" class="primary-button" ${canDraw ? "" : "disabled"}>Draw Catch</button>
+        <button id="cookButton" class="ghost-button" ${canCook ? "" : "disabled"}>${state.cookUsed ? "Cook Swap (used)" : "Cook Swap"}</button>
         <button id="toBuildButton" class="ghost-button">Return to shore</button>
       </div>
       <div class="log">${state.log}</div>`;
     $("drawButton").addEventListener("click", drawCatch);
     $("cookButton").addEventListener("click", cookSwap);
-    $("toBuildButton").addEventListener("click", () => { state.phase = "build"; render(); });
+    $("toBuildButton").addEventListener("click", () => { state.bonusDraws = 0; state.phase = "build"; render(); });
   } else if (state.phase === "build") {
     body.innerHTML = `
       <p class="action-copy">Roll the die to raise a building. Placement is automatic, choosing the first fitting dry space.</p>
@@ -219,16 +230,17 @@ function renderAction() {
     if ($("rerollButton")) $("rerollButton").addEventListener("click", () => rollBuilding(true));
     $("toRitualButton").addEventListener("click", () => { state.phase = "ritual"; state.selected.clear(); render(); });
   } else if (state.phase === "ritual") {
-    const result = calculateResult(selectedCards());
+    const cards = selectedCards();
+    const result = calculateResult(cards);
     body.innerHTML = `
-      <p class="action-copy">Choose up to 5 cards. ${result.names.length ? `Detected: ${result.names.join(", ")}.` : "No ritual hand bonus yet."}</p>
+      <p class="action-copy">${cards.length ? "Choose up to 5 cards." : "Select at least one card to play the ritual."} ${result.names.length ? `Detected: ${result.names.join(", ")}.` : "No ritual hand bonus yet."}</p>
       <div class="stat-row">
         <div><span>Devotion</span><strong>${result.devotion}</strong></div>
         <div><span>Dread</span><strong>${result.dread}</strong></div>
         <div><span>Predicted</span><strong>${result.score}</strong></div>
       </div>
       <div class="button-row">
-        <button id="playRitualButton" class="primary-button">Play Ritual</button>
+        <button id="playRitualButton" class="primary-button" ${cards.length ? "" : "disabled"}>Play Ritual</button>
         <button id="clearSelectionButton" class="ghost-button">Clear Selection</button>
       </div>
       <div class="log">${state.log}</div>`;
@@ -247,8 +259,12 @@ function renderAction() {
   }
 }
 
+function drawLimit() {
+  return 4 + (state.followers.Fisher > 0 ? 1 : 0) + state.bonusDraws;
+}
+
 function drawCatch() {
-  const limit = 4 + (state.followers.Fisher > 0 ? 1 : 0) + state.bonusDraws;
+  const limit = drawLimit();
   if (state.sailDrawCount >= limit) {
     state.log = "The boat is full for today.";
   } else if (state.hold.length >= 7) {
@@ -276,8 +292,9 @@ function drawCatch() {
 }
 
 function cookSwap() {
-  if (state.followers.Cook < 1 || !state.hold.length) return;
+  if (state.followers.Cook < 1 || !state.hold.length || state.cookUsed) return;
   if (!state.deck.length) state.deck = makeDeck();
+  state.cookUsed = true;
   const discarded = state.hold.pop();
   state.deck.unshift(discarded);
   state.hold.push(state.deck.pop());
@@ -301,8 +318,9 @@ function rollBuilding(isReroll = false) {
     for (let y = 0; y < 5; y++) {
       for (let x = 0; x < 5; x++) {
         if (definition.name === "Dock" && x !== 0 && x !== 3 && y !== 0 && y !== 4) continue;
+        if (definition.squares.some(([dx, dy]) => x + dx > 4 || y + dy > 4)) continue;
         const indices = definition.squares.map(([dx, dy]) => (y + dy) * 5 + x + dx);
-        if (indices.every((index) => index >= 0 && index < 25 && !state.grid[index].flooded && !state.grid[index].building)) {
+        if (indices.every((index) => index !== 12 && !state.grid[index].flooded && !state.grid[index].building)) {
           indices.forEach((index) => { state.grid[index].building = definition; });
           if (definition.name === "Hut") {
             const trade = ["Fisher", "Mason", "Cook"][Math.floor(Math.random() * 3)];
@@ -345,6 +363,7 @@ function resolveAftermath(score, dread) {
   const day = DAYS[state.day];
   if (score < day.tithe) {
     state.failures++;
+    state.log += " The tithe went unpaid.";
     if (state.failures >= 2) {
       state.phase = "ended";
       state.log += " The final tithe was missed. The run ends.";
@@ -355,10 +374,13 @@ function resolveAftermath(score, dread) {
       const trade = ["Fisher", "Mason", "Cook"].find((name) => state.followers[name] > 0);
       state.followers[trade]--;
       state.bonusDraws = state.idol.name === "Widow's Net" ? 3 : 0;
-      state.log += " A follower was lost to survive.";
+      state.log += ` A ${trade} was lost to survive.`;
+    } else {
+      state.log += " No follower was left to take the debt.";
     }
   } else {
     state.failures = 0;
+    state.log += " The tithe was met.";
   }
 
   const excess = Math.max(0, dread - day.appetite);
@@ -375,12 +397,13 @@ function floodSquare() {
     const y = Math.floor(i / 5);
     if (x === 0 || y === 0 || x === 4 || y === 4) edgeIndices.push(i);
   }
-  const dryEdge = edgeIndices.find((index) => !state.grid[index].flooded && index !== 12);
-  if (dryEdge !== undefined) state.grid[dryEdge].flooded = true;
-  else {
-    const nearest = state.grid.findIndex((cell, index) => !cell.flooded && index !== 12);
-    if (nearest >= 0) state.grid[nearest].flooded = true;
+  const dryEdges = edgeIndices.filter((index) => !state.grid[index].flooded && index !== 12);
+  if (dryEdges.length) {
+    state.grid[dryEdges[Math.floor(Math.random() * dryEdges.length)]].flooded = true;
+    return;
   }
+  const dryInland = state.grid.findIndex((cell, index) => !cell.flooded && index !== 12);
+  if (dryInland >= 0) state.grid[dryInland].flooded = true;
 }
 
 function nextDay() {
@@ -397,6 +420,7 @@ function nextDay() {
   state.selected.clear();
   state.deck = makeDeck();
   state.masonRerollUsed = false;
+  state.cookUsed = false;
   state.log = "A new day begins at low tide.";
   render();
 }
@@ -412,6 +436,7 @@ function resetRun() {
   state.sailDrawCount = 0;
   state.failures = 0;
   state.bonusDraws = 0;
+  state.cookUsed = false;
   state.masonRerollUsed = false;
   state.idol = IDOLS[0];
   state.grid = Array.from({ length: 25 }, () => ({ flooded: false, building: null }));
@@ -433,7 +458,9 @@ function setupIdols() {
     });
     $("idolChoices").appendChild(button);
   }
-  $("idolButton").addEventListener("click", () => $("idolDialog").showModal());
+  $("idolButton").addEventListener("click", () => {
+    if (!idolLocked()) $("idolDialog").showModal();
+  });
 }
 
 state.deck = makeDeck();
